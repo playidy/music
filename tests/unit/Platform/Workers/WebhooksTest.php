@@ -329,4 +329,22 @@ final class WebhooksTest extends TestCase
             'name' => 'Developer User',
         ]));
     }
+
+    public function testGetSignatureUsesRawUndecodedUrl(): void
+    {
+        $rawUrl = 'https://example.test/webhook?token=abc%20123%2Bfoo';
+        $payload = '{"event":"users.user1.create"}';
+        $secret = 'appwrite_webhook_secret_key';
+
+        // 1. Invoke actual method on Webhooks class
+        $actualSignature = Webhooks::getSignature($rawUrl, $payload, $secret);
+
+        // 2. Signature MUST match HMAC over raw undecoded URL
+        $expectedRawSignature = \base64_encode(\hash_hmac('sha1', $rawUrl . $payload, $secret, true));
+        $this->assertSame($expectedRawSignature, $actualSignature);
+
+        // 3. Signature MUST NOT match HMAC over rawurldecode URL
+        $wrongDecodedSignature = \base64_encode(\hash_hmac('sha1', \rawurldecode($rawUrl) . $payload, $secret, true));
+        $this->assertNotSame($wrongDecodedSignature, $actualSignature);
+    }
 }
